@@ -23,6 +23,8 @@ export default function ContractForm({ contract, onClose }) {
     relatedProjectNo: '',
     remarks: ''
   })
+  const [changeReason, setChangeReason] = useState('')
+  const [changedBy, setChangedBy] = useState('')
 
   useEffect(() => {
     if (contract) {
@@ -45,7 +47,7 @@ export default function ContractForm({ contract, onClose }) {
       expiryDate: new Date(form.expiryDate)
     }
     if (contract) {
-      await updateContract(contract._id, payload)
+      await updateContract(contract._id, payload, { reason: changeReason, changedBy: changedBy })
     } else {
       await createContract(payload)
     }
@@ -155,6 +157,22 @@ export default function ContractForm({ contract, onClose }) {
             <label className="form-label">备注</label>
             <textarea rows={3} className="form-input" value={form.remarks} onChange={e => setForm({ ...form, remarks: e.target.value })} />
           </div>
+
+          {contract && (
+            <div className="border-t border-gray-100 pt-4 space-y-4">
+              <h3 className="text-sm font-semibold text-gray-700">变更信息</h3>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="form-label">变更人 *</label>
+                  <input required className="form-input" value={changedBy} onChange={e => setChangedBy(e.target.value)} placeholder="请输入变更人姓名" />
+                </div>
+                <div className="col-span-2">
+                  <label className="form-label">变更原因 *</label>
+                  <textarea required rows={2} className="form-input" value={changeReason} onChange={e => setChangeReason(e.target.value)} placeholder="请输入变更原因" />
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="flex justify-end gap-3 pt-4 border-t border-gray-100">
             <button type="button" onClick={onClose} className="btn-secondary">取消</button>

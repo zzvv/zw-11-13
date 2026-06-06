@@ -3,7 +3,26 @@ const router = express.Router();
 const ChangeRecord = require('../models/ChangeRecord');
 const Contract = require('../models/Contract');
 
-// 获取合同的变更记录
+const FIELD_LABELS = {
+  amount: '合同金额',
+  expiryDate: '到期日期',
+  paymentMethod: '付款方式',
+  relatedOrderNo: '关联订单编号',
+  remarks: '备注',
+  contractNo: '合同编号',
+  name: '合同名称',
+  type: '合同类型',
+  signDate: '签订日期',
+  effectiveDate: '生效日期',
+  relatedProjectNo: '关联项目编号'
+};
+
+function normalizeValue(val) {
+  if (val instanceof Date) return val.toISOString();
+  if (val === undefined || val === null) return '';
+  return String(val);
+}
+
 router.get('/contract/:contractId', async (req, res) => {
   try {
     const records = await ChangeRecord.find({ contractId: req.params.contractId })
@@ -14,7 +33,6 @@ router.get('/contract/:contractId', async (req, res) => {
   }
 });
 
-// 创建变更记录
 router.post('/', async (req, res) => {
   try {
     const { contractId, changeType, changes, reason, changedBy } = req.body;
@@ -24,22 +42,44 @@ router.post('/', async (req, res) => {
     const previousVersion = contract.version;
     const newVersion = previousVersion + 1;
 
+    const processedChanges = (Array.isArray(changes) ? changes : [changes]).map(c => {
+      const oldVal = normalizeValue(c.oldValue);
+      const newVal = normalizeValue(c.newValue);
+      const oldEmpty = oldVal === '';
+      const newEmpty = newVal === '';
+      let ct;
+      if (oldEmpty && !newEmpty) ct = 'add';
+      else if (!oldEmpty && newEmpty) ct = 'delete';
+      else ct = 'modify';
+      return {
+        field: c.field,
+        fieldLabel: c.fieldLabel || FIELD_LABELS[c.field] || c.field,
+        changeType: ct,
+        oldValue: oldVal,
+        newValue: newVal
+      };
+    });
+
     const record = new ChangeRecord({
       contractId,
       changeType,
       version: newVersion,
       previousVersion,
-      changes,
+      changes: processedChanges,
       reason,
       changedBy,
       snapshot: contract.toObject()
     });
     await record.save();
 
-    // 更新合同版本号和字段
     contract.version = newVersion;
-    if (changes.field === 'amount') contract.amount = changes.newValue;
-    if (changes.field === 'expiryDate') contract.expiryDate = changes.newValue;
+    for (const c of processedChanges) {
+      if (c.field === 'amount') contract.amount = c.newValue;
+      if (c.field === 'expiryDate') contract.expiryDate = c.newValue;
+      if (c.field === 'paymentMethod') contract.paymentMethod = c.newValue;
+      if (c.field === 'relatedOrderNo') contract.relatedOrderNo = c.newValue;
+      if (c.field === 'remarks') contract.remarks = c.newValue;
+    }
     await contract.save();
 
     res.status(201).json({ success: true, data: record });
@@ -48,7 +88,6 @@ router.post('/', async (req, res) => {
   }
 });
 
-// 版本对比
 router.get('/compare/:contractId/:v1/:v2', async (req, res) => {
   try {
     const { contractId, v1, v2 } = req.params;

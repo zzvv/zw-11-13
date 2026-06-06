@@ -49,8 +49,13 @@ export const ContractProvider = ({ children }) => {
     return res.data
   }
 
-  const updateContract = async (id, data) => {
-    const res = await axios.put(`${API_BASE}/contracts/${id}`, data)
+  const updateContract = async (id, data, changeMeta = {}) => {
+    const payload = {
+      ...data,
+      changeReason: changeMeta.reason,
+      changedBy: changeMeta.changedBy
+    }
+    const res = await axios.put(`${API_BASE}/contracts/${id}`, payload)
     await fetchContracts()
     return res.data
   }
